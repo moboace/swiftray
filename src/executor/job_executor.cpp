@@ -89,7 +89,7 @@ void JobExecutor::handleResume() {
  * 
  */
 void JobExecutor::exec() {
-  exec_mutex_.lock();
+  std::unique_lock<std::mutex> lock(exec_mutex_);
   // Check if we need to ignore, or continue exec based on executor's state
   if (state_ != State::kRunning || 
       active_job_.isNull() ||
@@ -99,13 +99,13 @@ void JobExecutor::exec() {
       qInfo() << "JobExecutor::exec() - not running @" << getDebugTime();
     }
     this->exec_wait = 100;
-    exec_mutex_.unlock();
     return;
   }
 
-  if (active_job_->end()) {
-    if ((isGRBL && (!pending_cmd_ && cmd_in_progress__.empty())) ||
-        !isGRBL && (pending_cmd_str_.isNull() && cmd_in_progress_cnt_ == 0)) {
+  const bool has_pending = isGRBL ? static_cast<bool>(pending_cmd_) : !pending_cmd_str_.isNull();
+  if (!has_pending && active_job_->end()) {
+    if ((isGRBL && cmd_in_progress__.empty()) ||
+        (!isGRBL && cmd_in_progress_cnt_ == 0)) {
       if (latest_mc_state_ != MotionControllerState::kRun && latest_mc_state_ != MotionControllerState::kPaused) {
         qInfo() << "JobExecutor::exec() - completed @" << getDebugTime();
         // Clear active job
@@ -116,7 +116,6 @@ void JobExecutor::exec() {
         changeState(State::kCompleted);
         Q_EMIT progressChanged(100);
         Q_EMIT Executor::finished();
-        exec_mutex_.unlock();
         return;
       }
     }
@@ -124,7 +123,6 @@ void JobExecutor::exec() {
       qInfo() << "JobExecutor::exec() - Job has ended, yet waiting" << (isGRBL ? cmd_in_progress__.size() : cmd_in_progress_cnt_) << "commands @" << getDebugTime();
     }
     this->exec_wait = 10;
-    exec_mutex_.unlock();
     return;
   }
 
@@ -134,7 +132,6 @@ void JobExecutor::exec() {
       qInfo() << "JobExecutor::exec() - buffer (" << (isGRBL ? cmd_in_progress__.size() : cmd_in_progress_cnt_) << ") is full @" << getDebugTime();
     }
     this->exec_wait = 10;
-    exec_mutex_.unlock();
     return;
   }
 
@@ -144,12 +141,16 @@ void JobExecutor::exec() {
       if (active_job_->end() && active_job_->auto_loop) {
         active_job_->reload();
       }
-      exec_mutex_.unlock();
+    }
+    if (!pending_cmd_) {
+      this->exec_wait = 10;
+      return;
     }
     OperationCmd::ExecStatus exec_status = pending_cmd_->execute(this, motion_controller_);
     switch(exec_status) {
       case OperationCmd::ExecStatus::kIdle:
-        pending_cmd_.reset();
+        // Controller buffer is temporarily full; keep pending_cmd_ and retry shortly
+        this->exec_wait = 5;
         break;
       case OperationCmd::ExecStatus::kProcessing:
         cmd_in_progress__.push(pending_cmd_);
@@ -169,10 +170,11 @@ void JobExecutor::exec() {
         active_job_->reload();
       }
       cmd_in_progress_cnt_++;
-      exec_mutex_.unlock();
     }
-    motion_controller_->sendCmdPacket(this, pending_cmd_str_);
+    QString cmd_str = pending_cmd_str_;
     pending_cmd_str_.clear();
+    lock.unlock();
+    motion_controller_->sendCmdPacket(this, cmd_str);
   }
 }
 
