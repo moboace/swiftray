@@ -6,6 +6,8 @@
 #include <mcp/mcp-commands.h>
 
 #include <QColor>
+#include <QDataStream>
+#include <QDir>
 #include <QFile>
 #include <QFileInfo>
 #include <QJsonArray>
@@ -20,6 +22,10 @@
 #include <main_application.h>
 #include <meta/layer-parameters.h>
 #include <shape/bitmap-shape.h>
+#include <shape/group-shape.h>
+#include <shape/path-shape.h>
+#include <shape/text-shape.h>
+#include <document-serializer.h>
 #include <toolpath_exporter/generators/gcode-generator.h>
 #include <toolpath_exporter/toolpath-exporter.h>
 
@@ -631,4 +637,105 @@ QJsonObject McpBridge::handleCamExportGcode(const QJsonObject &params, int *err_
     res["gcode"] = gcode;
   }
   return res;
+}
+
+QJsonObject McpBridge::handleDocumentSave(const QJsonObject &params, int *err_code, QString *err_msg) {
+  if (!canvas_) {
+    *err_code = -32000;
+    *err_msg = QStringLiteral("Canvas is not ready");
+    return QJsonObject();
+  }
+  const QString output_path = params.value("output_path").toString().trimmed();
+  if (output_path.isEmpty() || !output_path.toLower().endsWith(".bb")) {
+    *err_code = -32602;
+    *err_msg = QStringLiteral("output_path must be a non-empty .bb file path");
+    return QJsonObject();
+  }
+
+  QFileInfo fi(output_path);
+  if (!QDir().mkpath(fi.absolutePath())) {
+    *err_code = -32000;
+    *err_msg = QStringLiteral("Failed to create parent directory for: ") + output_path;
+    return QJsonObject();
+  }
+
+  canvas_->exitCurrentMode();
+  canvas_->document().setSelection(nullptr);
+
+  QFile file(output_path);
+  if (!file.open(QFile::WriteOnly | QFile::Truncate)) {
+    *err_code = -32000;
+    *err_msg = QStringLiteral("Failed to open .bb file for writing: ") + output_path;
+    return QJsonObject();
+  }
+  QDataStream stream(&file);
+  canvas_->save(stream);
+  file.close();
+
+  canvas_->document().setCurrentFile(output_path);
+
+  Document &doc = canvas_->document();
+  int total_shapes = 0;
+  for (const auto &layer : doc.layers()) {
+    total_shapes += layer->children().size();
+  }
+
+  return QJsonObject{
+      {"output_path", fi.absoluteFilePath()},
+      {"size_bytes", QFileInfo(output_path).size()},
+      {"layer_count", doc.layers().size()},
+      {"total_shapes", total_shapes},
+  };
+}
+
+QJsonObject McpBridge::handleDocumentOpen(const QJsonObject &params, int *err_code, QString *err_msg) {
+  if (!canvas_) {
+    *err_code = -32000;
+    *err_msg = QStringLiteral("Canvas is not ready");
+    return QJsonObject();
+  }
+  const QString file_path = params.value("file_path").toString().trimmed();
+  if (file_path.isEmpty() || !file_path.toLower().endsWith(".bb") || !QFile::exists(file_path)) {
+    *err_code = -32602;
+    *err_msg = QStringLiteral("file_path must point to an existing .bb file");
+    return QJsonObject();
+  }
+
+  QFile file(file_path);
+  if (!file.open(QFile::ReadOnly)) {
+    *err_code = -32003;
+    *err_msg = QStringLiteral("Failed to read .bb file: ") + file_path;
+    return QJsonObject();
+  }
+  const QByteArray data = file.readAll();
+  file.close();
+
+  QDataStream stream(data);
+  DocumentSerializer ds(stream);
+  Document *new_doc = ds.deserializeDocument();
+  if (!new_doc) {
+    *err_code = -32003;
+    *err_msg = QStringLiteral("Invalid or unsupported .bb document format");
+    return QJsonObject();
+  }
+
+  canvas_->exitCurrentMode();
+  canvas_->setDocument(new_doc);
+  canvas_->document().setCurrentFile(file_path);
+  registry_.clear();
+  notifyCanvasChanged();
+
+  Document &doc = canvas_->document();
+  int total_shapes = 0;
+  for (const auto &layer : doc.layers()) {
+    total_shapes += layer->children().size();
+  }
+
+  return QJsonObject{
+      {"file_path", QFileInfo(file_path).absoluteFilePath()},
+      {"layer_count", doc.layers().size()},
+      {"total_shapes", total_shapes},
+      {"width_mm", doc.width() / kUnitsPerMm},
+      {"height_mm", doc.height() / kUnitsPerMm},
+  };
 }

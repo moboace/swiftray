@@ -94,6 +94,8 @@ private:
   QJsonObject handleCamCheckBounds(const QJsonObject &params, int *err_code, QString *err_msg);
   QJsonObject handleCamSetDocSettings(const QJsonObject &params, int *err_code, QString *err_msg);
   QJsonObject handleCamExportGcode(const QJsonObject &params, int *err_code, QString *err_msg);
+  QJsonObject handleDocumentSave(const QJsonObject &params, int *err_code, QString *err_msg);
+  QJsonObject handleDocumentOpen(const QJsonObject &params, int *err_code, QString *err_msg);
 
   // Helpers
   void notifyCanvasChanged();

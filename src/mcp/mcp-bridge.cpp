@@ -386,6 +386,8 @@ QJsonObject McpBridge::dispatchRpc(const QString &method,
   if (method == "cam.checkBounds") return handleCamCheckBounds(params, err_code, err_msg);
   if (method == "cam.setDocSettings") return handleCamSetDocSettings(params, err_code, err_msg);
   if (method == "cam.exportGcode") return handleCamExportGcode(params, err_code, err_msg);
+  if (method == "document.save") return handleDocumentSave(params, err_code, err_msg);
+  if (method == "document.open") return handleDocumentOpen(params, err_code, err_msg);
 
   *err_code = -32601;
   *err_msg = QString("Method not found or disabled in Phase 1: %1").arg(method);
