@@ -39,6 +39,8 @@
 #include <sentry.h>
 #endif
 
+class McpBridge;
+
 namespace Ui {
   class MainWindow;
 }
@@ -223,6 +225,7 @@ private:
   RotarySetup *rotary_setup_;
   QSharedPointer<ConsoleDialog> console_dialog_;
   QSharedPointer<QProgressDialog> progress_dialog_;
+  McpBridge *mcp_bridge_ = nullptr;
 
   void connectMachine(QString port_name, bool auto_connect = false);
   void newFile();

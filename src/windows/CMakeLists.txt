@@ -36,6 +36,7 @@ target_link_libraries(swiftray_windows PRIVATE Qt::QuickWidgets)
 target_link_libraries(swiftray_windows PRIVATE Qt::QuickControls2)
 target_link_libraries(swiftray_windows PRIVATE Qt::Qml)
 target_link_libraries(swiftray_windows PRIVATE Qt::WebSockets)
+target_link_libraries(swiftray_windows PRIVATE Qt::Network)
 
 # Link windows library to Swiftray
 target_link_libraries(Swiftray PRIVATE swiftray_windows)

@@ -37,6 +37,7 @@
 #include <settings/machine-settings.h>
 #include <settings/preset-settings.h>
 #include <meta/layer-parameters.h>
+#include <mcp/mcp-bridge.h>
 
 #include <QResource>
 #include <utils/software_update.h>
@@ -65,6 +66,13 @@ MainWindow::MainWindow(QWidget *parent) :
   setScaleBlock();
   setModeBlock();
   setConnectionToolBar();
+  mcp_bridge_ = new McpBridge(canvas_, this);
+  mcp_bridge_->setGcodeSyncCallback([this](const QString &gcode) {
+    if (gcode_panel_) {
+      gcode_panel_->setGCode(gcode, false);
+    }
+  });
+  mcp_bridge_->applySettingsFromEnvOrQSettings();
 }
 
 void MainWindow::show() {
@@ -1560,6 +1568,11 @@ void MainWindow::registerEvents() {
   });
   connect(jogging_panel_, &JoggingPanel::panelShow, [=](bool is_show) {
     ui->actionJoggingPanel->setChecked(is_show);
+  });
+  connect(preferences_window_, &PreferencesWindow::mcpSettingsChanged, this, [this]() {
+    if (mcp_bridge_) {
+      mcp_bridge_->applySettingsFromEnvOrQSettings();
+    }
   });
   //toolbar
   connect(ui->toolBarAlign, &QToolBar::visibilityChanged, [=](bool is_visible) {

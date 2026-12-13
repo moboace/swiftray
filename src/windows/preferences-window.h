@@ -3,6 +3,10 @@
 #include <QDialog>
 #include <widgets/base-container.h>
 
+class QCheckBox;
+class QSpinBox;
+class QLineEdit;
+
 namespace Ui {
   class PreferencesWindow;
 }
@@ -20,6 +24,9 @@ public:
 
 private:
   Ui::PreferencesWindow *ui;
+  QCheckBox *mcp_enable_checkbox_ = nullptr;
+  QSpinBox *mcp_port_spinbox_ = nullptr;
+  QLineEdit *mcp_token_edit_ = nullptr;
 
   void setLanguageComboBox();
   void setSpeedOptimizationComboBox();
@@ -27,6 +34,7 @@ private:
   void setQualityComboBox();
   void setPathSortComboBox();
   void setTabWidget();
+  void setupMcpTab();
 
 Q_SIGNALS:
   void speedModeChanged(bool is_high_speed);
@@ -34,4 +42,5 @@ Q_SIGNALS:
   void privacyUpdate(bool enable_upload);
   void canvasQualityUpdate(int canvas_quality);
   void pathSortUpdate(int path_sort);
+  void mcpSettingsChanged();
 };

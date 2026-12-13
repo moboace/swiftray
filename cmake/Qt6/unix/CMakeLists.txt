@@ -30,7 +30,7 @@ include_directories(
 
 # ==== Find dependency packages ====
 # Qt6
-find_package(Qt6 COMPONENTS Core Widgets Quick QuickWidgets Websockets OpenGL QuickControls2 Qml Gui Svg SerialPort OpenGLWidgets Core5Compat REQUIRED)
+find_package(Qt6 COMPONENTS Core Widgets Quick QuickWidgets WebSockets Network OpenGL QuickControls2 Qml Gui Svg SerialPort OpenGLWidgets Core5Compat REQUIRED)
 find_package(Qt6Gui COMPONENTS Private REQUIRED)
 find_package(Qt6Widgets COMPONENTS Private REQUIRED)
 find_package(Qt6Svg COMPONENTS Private REQUIRED)
@@ -193,7 +193,7 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
   Qt6::Core
   Qt6::Qml Qt6::Quick Qt6::QuickWidgets Qt6::Gui Qt6::Svg Qt6::Widgets Qt6::QuickControls2 
   Qt6::Core5Compat
-  Qt6::WebSockets Qt6::SerialPort
+  Qt6::WebSockets Qt6::Network Qt6::SerialPort
   Qt6::OpenGL Qt6::OpenGLWidgets
   opencv_core
   opencv_imgproc

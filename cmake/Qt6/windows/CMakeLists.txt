@@ -32,7 +32,7 @@ include_directories(
 )
 
 # ==== Find dependency packages ====
-find_package(Qt6 COMPONENTS Core Widgets Quick QuickWidgets Websockets OpenGL QuickControls2 Qml Gui Svg SerialPort OpenGLWidgets Core5Compat REQUIRED)
+find_package(Qt6 COMPONENTS Core Widgets Quick QuickWidgets WebSockets Network OpenGL QuickControls2 Qml Gui Svg SerialPort OpenGLWidgets Core5Compat REQUIRED)
 find_package(Qt6Gui COMPONENTS Private REQUIRED)
 find_package(Qt6Widgets COMPONENTS Private REQUIRED)
 find_package(Qt6Svg COMPONENTS Private REQUIRED)
@@ -116,7 +116,7 @@ list (APPEND THIRD_PARTY_EXECS ${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/to
 
 # ==== Include and linked libraries ====
 target_link_libraries(${PROJECT_NAME} PRIVATE
-  Qt::Core Qt::Quick Qt::QuickWidgets Qt::OpenGL Qt::Gui Qt::Svg Qt::Widgets Qt::WebSockets Qt::SerialPort Qt::QuickControls2 Qt6::Core5Compat Qt6::OpenGLWidgets
+  Qt::Core Qt::Quick Qt::QuickWidgets Qt::OpenGL Qt::Gui Qt::Svg Qt::Widgets Qt::WebSockets Qt::Network Qt::SerialPort Qt::QuickControls2 Qt6::Core5Compat Qt6::OpenGLWidgets
   Qt::Qml
   third_party_libs
   ${WINSPARKLE_LIBRARIES}
