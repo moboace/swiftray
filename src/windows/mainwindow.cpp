@@ -1742,7 +1742,6 @@ void MainWindow::connectMachine(QString port_name, bool auto_connect) {
     laser_panel_->setConnected(false);
     return;
   }
-  disconnect(&serial_port, nullptr, nullptr, nullptr);
   active_machine.applyMachineParam(mainApp->getMachineParam());
   connect(&active_machine, &Machine::positionCached, this, &MainWindow::machinePositionCached, Qt::UniqueConnection);
   connect(&active_machine, &Machine::disconnected, this, &MainWindow::machineDisconnected, Qt::UniqueConnection);
