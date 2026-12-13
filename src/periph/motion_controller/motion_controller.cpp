@@ -11,6 +11,9 @@ MotionController::MotionController(QObject *parent)
 void MotionController::attachSerialPort(QSerialPort *port) {
   qInfo() << "MotionController::attachSerialPort()";
   port_ = port;
+  // Detach any stale handlers from a previous MotionController before attaching
+  disconnect(port_, &QSerialPort::readyRead, nullptr, nullptr);
+  disconnect(port_, &QSerialPort::errorOccurred, nullptr, nullptr);
   port_->clear();
   unprocssed_response_.clear();
 

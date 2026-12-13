@@ -596,11 +596,14 @@ bool Machine::connectSerial(QString port, int baudrate) {
     }
   } else {
     // Connects to regular serial port
+    if (serial_port_->isOpen()) {
+      serial_port_->close();
+    }
     serial_port_->setPortName(port);
     serial_port_->setBaudRate(baudrate);
     serial_port_->open(QIODevice::ReadWrite);
     if (!serial_port_->isOpen()) {
-      qWarning() << "Serial port open failed";
+      qWarning() << "Serial port open failed:" << port << serial_port_->error() << serial_port_->errorString();
       return false;
     }
     qInfo() << "Serial port opened";
