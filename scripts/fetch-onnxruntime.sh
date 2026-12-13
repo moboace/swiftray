@@ -10,23 +10,38 @@ cd "$(dirname "$0")/.."
 ORT_VER=1.19.2
 # GitHub no longer serves the microsoft/onnxruntime release tarballs (404), so use the official
 # NuGet package. It carries the same dylibs for both Mac architectures and the C/C++ headers.
-if [ "$(uname -m)" = "arm64" ]; then
+if [ "$(uname -s)" = "Linux" ]; then
+  if [ "$(uname -m)" = "aarch64" ]; then
+    ORT_PLATFORM=linux_arm64; ORT_RID=linux-arm64
+  else
+    ORT_PLATFORM=linux; ORT_RID=linux-x64
+  fi
+  ORT_LIB_NAME="libonnxruntime.so"
+  ORT_VERSIONED_NAME="libonnxruntime.so.$ORT_VER"
+elif [ "$(uname -m)" = "arm64" ]; then
   ORT_PLATFORM=macos_arm64; ORT_RID=osx-arm64
+  ORT_LIB_NAME="libonnxruntime.dylib"
+  ORT_VERSIONED_NAME="libonnxruntime.$ORT_VER.dylib"
 else
   ORT_PLATFORM=macos; ORT_RID=osx-x64
+  ORT_LIB_NAME="libonnxruntime.dylib"
+  ORT_VERSIONED_NAME="libonnxruntime.$ORT_VER.dylib"
 fi
 ORT_DIR=third_party/onnxruntime/$ORT_PLATFORM
 
-# keyed on the versioned dylib so bumping ORT_VER replaces an older download
-if [ ! -f "$ORT_DIR/lib/libonnxruntime.$ORT_VER.dylib" ]; then
+# keyed on the versioned shared library so bumping ORT_VER replaces an older download
+if [ ! -f "$ORT_DIR/lib/$ORT_VERSIONED_NAME" ]; then
   echo "Downloading ONNX Runtime $ORT_VER ($ORT_RID) from NuGet"
   TMP=$(mktemp -d) && trap 'rm -rf "$TMP"' EXIT
   curl -fL -o "$TMP/ort.nupkg" "https://api.nuget.org/v3-flatcontainer/microsoft.ml.onnxruntime/$ORT_VER/microsoft.ml.onnxruntime.$ORT_VER.nupkg"
   mkdir -p "$TMP/ort/include" "$TMP/ort/lib"
   unzip -q -j "$TMP/ort.nupkg" 'build/native/include/*' -d "$TMP/ort/include"
-  # install name is @rpath/libonnxruntime.<ver>.dylib; the unversioned symlink is for qmake's -lonnxruntime
-  unzip -p "$TMP/ort.nupkg" "runtimes/$ORT_RID/native/libonnxruntime.dylib" > "$TMP/ort/lib/libonnxruntime.$ORT_VER.dylib"
-  ln -s "libonnxruntime.$ORT_VER.dylib" "$TMP/ort/lib/libonnxruntime.dylib"
+  # install name is @rpath/libonnxruntime.<ver>.dylib (macOS); the unversioned symlink is for linking
+  unzip -p "$TMP/ort.nupkg" "runtimes/$ORT_RID/native/$ORT_LIB_NAME" > "$TMP/ort/lib/$ORT_VERSIONED_NAME"
+  ln -s "$ORT_VERSIONED_NAME" "$TMP/ort/lib/$ORT_LIB_NAME"
+  if [ "$(uname -s)" = "Linux" ]; then
+    ln -s "$ORT_VERSIONED_NAME" "$TMP/ort/lib/libonnxruntime.so.1"
+  fi
   mkdir -p third_party/onnxruntime
   rm -rf "$ORT_DIR" && mv "$TMP/ort" "$ORT_DIR"
 fi

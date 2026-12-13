@@ -5,6 +5,7 @@
 #include <dlfcn.h>
 #include <stddef.h>
 #include <iostream>
+#include <mutex>
 typedef void *HINSTANCE;
 #define GetProcAddress dlsym
 //#include <qcoreapplication.h>

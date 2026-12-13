@@ -43,7 +43,7 @@ else()
 endif()
 
 # Find Poppler version
-if(Poppler_INCLUDE_DIR)
+if(Poppler_INCLUDE_DIR AND EXISTS "${Poppler_INCLUDE_DIR}/cpp/poppler-version.h")
   file(STRINGS "${Poppler_INCLUDE_DIR}/cpp/poppler-version.h" POPPLER_VERSION_MAJOR_LINE REGEX "^#define POPPLER_VERSION_MAJOR +[0-9]+$")
   file(STRINGS "${Poppler_INCLUDE_DIR}/cpp/poppler-version.h" POPPLER_VERSION_MINOR_LINE REGEX "^#define POPPLER_VERSION_MINOR +[0-9]+$")
   file(STRINGS "${Poppler_INCLUDE_DIR}/cpp/poppler-version.h" POPPLER_VERSION_MICRO_LINE REGEX "^#define POPPLER_VERSION_MICRO +[0-9]+$")

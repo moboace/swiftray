@@ -602,10 +602,10 @@ NozzleSettings default_nozzle_settings;
 QByteArray generate_nozzle_setting_payload(int saturation,
                                            float voltage,
                                            float pulse_width) {
-  if (isnan(voltage)) {
+  if (std::isnan(voltage)) {
     voltage = default_nozzle_settings.voltage;
   }
-  if (isnan(pulse_width)) {
+  if (std::isnan(pulse_width)) {
     pulse_width = default_nozzle_settings.pulse_width;
   }
 
@@ -926,7 +926,7 @@ double get_min_padding(HardwareType hw_type,
   if (layer_override) {
     return layer_min_padding;
   }
-  double value = isnan(task_min_padding)
+  double value = std::isnan(task_min_padding)
                      ? get_default_min_padding(hw_type, layer_module, machine_module,
                                                is_high_quality, speed)
                      : task_min_padding;

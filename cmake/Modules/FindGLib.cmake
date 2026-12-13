@@ -66,6 +66,11 @@ else()
   
   find_path(GLibConfig_INCLUDE_DIR
     NAMES glibconfig.h
+    PATHS
+      /usr/lib/${CMAKE_LIBRARY_ARCHITECTURE}
+      /usr/lib/x86_64-linux-gnu
+      /usr/lib/aarch64-linux-gnu
+      /usr/lib
     PATH_SUFFIXES glib-2.0/include
     REQUIRED
   )
