@@ -231,7 +231,7 @@ void JobExecutor::handleCmdFinish(int code) {
     cmd_in_progress_cnt_--;
   }
   completed_cmd_cnt_ += 1;
-  if (completed_cmd_cnt_ % 25 || cmd_in_progress__.size() < 5) {
+  if (completed_cmd_cnt_ % 25 == 0 || cmd_in_progress__.size() < 5) {
     Q_EMIT progressChanged(getProgress());
     Q_EMIT elapsedTimeChanged(active_job_->getElapsedTime());
   }
@@ -355,7 +355,9 @@ void JobExecutor::handleMotionControllerStatusUpdate(MotionControllerState mc_st
     qInfo() << "JobExecutor::handleMotionControllerStatusUpdate() - Alarm/Sleep";
     handleStopped();
   } else if (latest_mc_state_ == MotionControllerState::kIdle || latest_mc_state_ == MotionControllerState::kRun) { // from paused -> resumed
-    handleResume();
+    if (state_ == State::kPaused) {
+      handleResume();
+    }
   } else if (latest_mc_state_ == MotionControllerState::kPaused) {// from running -> paused
     handlePaused();
   }

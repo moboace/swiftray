@@ -27,6 +27,7 @@ void ConsoleExecutor::exec() {
   OperationCmd::ExecStatus exec_status = (pending_cmd_.first())->execute(this, motion_controller_);
   if (exec_status == OperationCmd::ExecStatus::kIdle) {
     // retry later
+    this->exec_wait = 5;
   } else if (exec_status == OperationCmd::ExecStatus::kError) {
     pending_cmd_.pop_front();
   } else if (exec_status == OperationCmd::ExecStatus::kOk) {
