@@ -21,7 +21,10 @@ public Q_SLOTS:
   void respReceived(QString resp) override;
 
 private:
+  bool writeToPort(const QByteArray &data);
+
   std::mutex port_tx_mutex_;
+  std::mutex queue_mutex_;
   size_t cbuf_space_ = 80;    // TODO: Assign settings to it
   QList<size_t> cmd_size_buf_;
   size_t cbuf_occupied_ = 0;  // sum of size of all cmds in buffer
