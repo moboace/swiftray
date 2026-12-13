@@ -82,15 +82,30 @@ MotionController::CmdSendResult GrblMotionController::sendCmdPacket(QPointer<Exe
 
   // Normal handling line of command, consider the available buffer space at first
   // newline_cnt == 1, expect an "ok" or "error" resp
+  QString cleaned = cmd_packet;
+  const qsizetype comment_pos = cleaned.indexOf(';');
+  if (comment_pos >= 0) {
+    cleaned.truncate(comment_pos);
+  }
+  cleaned = cleaned.trimmed();
+  if (cleaned.isEmpty()) {
+    return CmdSendResult::kSkipped;
+  }
+  const QString tx_packet = cleaned + '\n';
+
   std::unique_lock<std::mutex> lk(port_tx_mutex_, std::try_to_lock);
   if (!lk.owns_lock()) {
       // mutex wasn't locked. Handle it.
       return CmdSendResult::kBusy;
   }
 
-  const QByteArray payload = cmd_packet.toUtf8();
+  const QByteArray payload = tx_packet.toUtf8();
   {
     std::lock_guard<std::mutex> qlk(queue_mutex_);
+    if (static_cast<size_t>(payload.size()) > cbuf_space_) {
+      qWarning() << "GRBL command exceeds RX buffer (" << payload.size() << ">" << cbuf_space_ << "):" << cleaned;
+      return CmdSendResult::kInvalid;
+    }
     if (cbuf_space_ < cbuf_occupied_ + static_cast<size_t>(payload.size())) {
       return CmdSendResult::kBusy;
     }
@@ -102,7 +117,7 @@ MotionController::CmdSendResult GrblMotionController::sendCmdPacket(QPointer<Exe
     enqueueCmdExecutor(executor);
   }
   #ifdef CUSTOM_SERIAL_PORT_LIB
-  int result = port_->write(cmd_packet);
+  int result = port_->write(tx_packet);
   if (result < 0) {
   #else
   if (!writeToPort(payload)) {
@@ -117,8 +132,8 @@ MotionController::CmdSendResult GrblMotionController::sendCmdPacket(QPointer<Exe
     }
     return CmdSendResult::kFail;
   }
-  qInfo() << "SND: " << cmd_packet;
-  Q_EMIT MotionController::cmdSent(cmd_packet);
+  qInfo() << "SND: " << tx_packet;
+  Q_EMIT MotionController::cmdSent(tx_packet);
 
   return CmdSendResult::kOk;
 }
@@ -251,12 +266,25 @@ void GrblMotionController::respReceived(QString resp) {
     }
     setState(MotionControllerState::kAlarm);
     Q_EMIT MotionController::statusUpdate(state_, x_pos_, y_pos_, z_pos_);
-  } else if (resp.startsWith("[VER:]")) {
+  } else if (resp.startsWith("[VER:")) {
     // TODO: Parse grbl version
-  } else if (resp.startsWith("[OPT:]")) {
-    // TODO: Parse block buffer size & serial buffer size
-    //       * update cbuf_space_ based on serial buffer size
-    //       * update xxx based on block buffer size
+  } else if (resp.startsWith("[OPT:")) {
+    // Format: [OPT:<codes>,<block_buf>,<rx_buf>]
+    QString inner = resp.mid(5);
+    if (inner.endsWith(']')) {
+      inner.chop(1);
+    }
+    const QStringList parts = inner.split(',');
+    if (parts.size() >= 3) {
+      bool ok_rx = false;
+      const int rx_buf = parts.at(2).trimmed().toInt(&ok_rx);
+      if (ok_rx && rx_buf >= 64 && rx_buf <= 1024) {
+        std::lock_guard<std::mutex> qlk(queue_mutex_);
+        // Reserve a small safety margin below the controller's hardware RX buffer
+        cbuf_space_ = static_cast<size_t>(rx_buf - 16);
+        qInfo() << "GRBL RX buffer space updated to" << cbuf_space_ << "(OPT rx_buf =" << rx_buf << ")";
+      }
+    }
   } else if (resp.startsWith("FLUX")) {
     // e.g. FLUX Lazervida:0.1.2 Ready!
     // TODO: Parse FLUX machine model and fw version
@@ -329,6 +357,7 @@ bool GrblMotionController::resetState() {
     case MotionControllerState::kQuit:
       return false;
   }
+  return false;
 }
 
 MotionController::CmdSendResult GrblMotionController::stop() {

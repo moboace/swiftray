@@ -21,6 +21,9 @@ OperationCmd::ExecStatus GCodeCmd::execute(QPointer<Executor> executor, QPointer
   switch (result) {
     case MotionController::CmdSendResult::kBusy:
       return status_;
+    case MotionController::CmdSendResult::kSkipped:
+      succeed();
+      return status_;
     case MotionController::CmdSendResult::kOk:
       status_ = ExecStatus::kProcessing;
       return status_;
