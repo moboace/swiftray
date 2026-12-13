@@ -29,6 +29,7 @@ public:
   };
 
   GCodeGenerator(const MachineSettings::MachineParam &machine, bool rotary_mode) : BaseGenerator() {
+    is_bsl_ = (machine.board_type == MachineSettings::MachineParam::BoardType::BSL_2024);
     rotary_mode_ = rotary_mode;
     if(rotary_mode_) {
       switch (machine.origin) {
@@ -157,6 +158,7 @@ public:
   }
 
   void moveZ(float z) override {
+    if (!is_bsl_) return;
     // Always use relative mode for Z
     str_stream_ << "M102" << std::endl;
     str_stream_ << "Z" << std::round(z * move_precision_) / move_precision_ << std::endl;
@@ -180,34 +182,42 @@ public:
   }
 
   void enableRotary() override {
+    if (!is_bsl_) return;
     str_stream_ << "M101" << std::endl;
   }
 
   void disableRotary() override {
+    if (!is_bsl_) return;
     str_stream_ << "M100" << std::endl;
   }
 
   void setRedLight(bool val) override {
+    if (!is_bsl_) return;
     str_stream_ << (val ? "M103" : "M104") << std::endl;
   }
 
   void setWorkarea(QRectF workarea) override {
+    if (!is_bsl_) return;
     str_stream_ << "W" << workarea.width() << std::endl;
   }
 
   void setFrequency(int frequency) override {
+    if (!is_bsl_) return;
     str_stream_ << "Q" << frequency << std::endl;
   }
 
   void setPulseWidth(int pulse_width) override { 
+    if (!is_bsl_) return;
     str_stream_ << "P" << pulse_width << std::endl;
   }
 
   void setQPulseWidth(double q_pulse_width) override {
+    if (!is_bsl_) return;
     str_stream_ << "B" << q_pulse_width << std::endl;
   }
 
   void setDottingTime(int dotting_time) override { 
+    if (!is_bsl_) return;
     str_stream_ << "T" << dotting_time << std::endl;
   }
 
@@ -216,10 +226,12 @@ public:
    * On Promark this becomes a lcs_long_delay() list instruction.
    */
   void dwell(int dwell_time) override {
+    if (!is_bsl_) return;
     str_stream_ << "U" << dwell_time << std::endl;
   }
 
   void setWobble(double wobble_step, double wobble_diameter) override {
+    if (!is_bsl_) return;
     str_stream_ << "WS" << wobble_step << "WD" << wobble_diameter << std::endl;
     // Estimate wobble time multiplier (not accurate)
     double wobble_k = 1;
@@ -311,6 +323,7 @@ public:
   }
 
 private:
+  bool is_bsl_ = false;
   int machine_width_;
   int machine_height_;
   GCodeMotionModal motion_modal_ = GCodeMotionModal::kG00;
