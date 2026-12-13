@@ -240,10 +240,10 @@ private:
   int frequency_ = 0;
   int pulse_width_ = 0;
   double q_pulse_width_ = 0;
-  double fill_interval_;
-  double fill_angle_;
-  bool fill_bidirectional_;
-  bool fill_hatch_;
+  double fill_interval_ = 0;
+  double fill_angle_ = 0;
+  bool fill_bidirectional_ = false;
+  bool fill_hatch_ = false;
   // UV heat mitigation, see ToolpathExporter::outputLayerFillGcode()
   bool fill_interleave_ = false;
   int fill_dwell_time_ = 0;
