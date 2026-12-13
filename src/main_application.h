@@ -73,6 +73,7 @@ public:
   CanvasQuality getCanvasQuality() { return canvas_quality_; }
   //about tool path
   PathSort getPathSort() { return path_sort_; }
+  QPointF getEndPoint() const { return end_point_; }
   QTransform calcMoveTransform();
   SwiftrayServer *swiftray_server_;
 

@@ -26,6 +26,7 @@ public:
     void updateBackgroundDisplay();
     void updateImageSharpen();
     QImage getSharpenedImage() { return sharpened_image_; };
+    static QImage sharpenGrayscale(const QImage &src, int sharpness, int radius);
 
 public Q_SLOTS:
     void onSharpnessChanged(int new_sharpness_val);

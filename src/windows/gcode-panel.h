@@ -26,7 +26,7 @@ public:
 
   ~GCodePanel();
 
-  void setGCode(const QString &gcodes);
+  void setGCode(const QString &gcodes, bool show_progress = true);
   QString getGCode();
 
   void attachJob(QPointer<JobExecutor> job_executor);

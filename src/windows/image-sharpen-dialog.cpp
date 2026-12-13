@@ -205,18 +205,32 @@ void ImageSharpenDialog::updateBackgroundDisplay() {
  * @brief Generate a sharpened image
  *        and update it on graphicscene
  */
+QImage ImageSharpenDialog::sharpenGrayscale(const QImage &src, int sharpness, int radius) {
+  if (src.isNull()) {
+    return QImage();
+  }
+  QImage argb_img = (src.format() == QImage::Format_ARGB32)
+                        ? src
+                        : src.convertToFormat(QImage::Format_ARGB32);
+  cv::Mat image = QImageToCvMat(argb_img);
+  cv::Mat image_blurred_with_radius_kernel;
+  cv::Mat dst;
+  int clamped_radius = std::max(0, radius);
+  int ksize = 2 * clamped_radius + 1;
+  cv::GaussianBlur(image, image_blurred_with_radius_kernel, cv::Size(ksize, ksize), 0);
+  cv::addWeighted(image, 1.0 + sharpness, image_blurred_with_radius_kernel, -sharpness, 0, dst);
+  return cvMatToQImage(dst);
+}
+
 void ImageSharpenDialog::updateImageSharpen() {
   try {
     if (src_image_grayscale_.isNull()) {
       return;
     }
-    cv::Mat image = QImageToCvMat(src_image_grayscale_);
-    cv::Mat image_blurred_with_radius_kernel;
-    cv::Mat dst;
-    int ksize = 2 * ui->radiusSpinBox->value() + 1;
-    cv::GaussianBlur(image, image_blurred_with_radius_kernel, cv::Size(ksize, ksize), 0);
-    cv::addWeighted(image, 1 + ui->sharpnessSpinBox->value(), image_blurred_with_radius_kernel, -ui->sharpnessSpinBox->value(), 0, dst);
-    sharpened_image_ = cvMatToQImage(dst);
+    sharpened_image_ = sharpenGrayscale(
+        src_image_grayscale_,
+        ui->sharpnessSpinBox->value(),
+        ui->radiusSpinBox->value());
 
     ui->sharpenGraphicsView->updateBackgroundPixmap(
       QPixmap::fromImage(

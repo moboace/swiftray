@@ -118,16 +118,20 @@ void GCodePanel::onJobProgressChanged(QVariant progress) {
   ui->progressBarLabel->setText(ui->progressBar->text());
 }
 
-void GCodePanel::setGCode(const QString &gcode) {
+void GCodePanel::setGCode(const QString &gcode, bool show_progress) {
   ui->gcodeText->setPlainText(gcode);
   gcode_list_ = gcode.split('\n');
-  auto progress_dialog = new QProgressDialog(
-    tr("Estimating task time..."),  
-    tr("Cancel"), 
-    0, gcode_list_.size() - 1, 
-    this);
-  this->timestamp_list_ = MachineJob::calcRequiredTime(gcode_list_, progress_dialog);
-  delete progress_dialog;
+  if (show_progress) {
+    auto progress_dialog = new QProgressDialog(
+      tr("Estimating task time..."),  
+      tr("Cancel"), 
+      0, gcode_list_.size() - 1, 
+      this);
+    this->timestamp_list_ = MachineJob::calcRequiredTime(gcode_list_, progress_dialog);
+    delete progress_dialog;
+  } else {
+    this->timestamp_list_ = MachineJob::calcRequiredTime(gcode_list_, nullptr);
+  }
 }
 
 const QStringList& GCodePanel::getGCodeList() {
