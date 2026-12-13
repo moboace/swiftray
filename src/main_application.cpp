@@ -1054,8 +1054,9 @@ QSharedPointer<PreviewGenerator> MainApplication::generatePreview() {
   connect(&exporter, &ToolpathExporter::progressChanged, [=](int prog) { Q_EMIT progressChanged(tr("Generating Preview..."), tr("Cancel"), prog); });
   exporter.setSortRule(this->getPathSort());
   exporter.setWorkAreaSize(QRectF(0,0,doc.width() / 10, doc.height() / 10));
-  Q_EMIT progressChanged(tr("Preview generated"), tr("Close"), 100);
-  if (exporter.convertStack(doc.layers(), mainApp->isHighSpeedMode(), mainApp->getStartWithHome())) {
+  const bool ok = exporter.convertStack(doc.layers(), mainApp->isHighSpeedMode(), mainApp->getStartWithHome());
+  Q_EMIT progressChanged(tr("Preview generated"), tr("Close"), 101);
+  if (ok) {
     return preview_generator;
   } else {
     return QSharedPointer<PreviewGenerator>();
