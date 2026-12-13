@@ -1,3 +1,4 @@
+#include <limits>
 #include <QImage>
 #include <QIcon>
 #include <settings/machine-settings.h>
@@ -34,17 +35,18 @@ DocPanel::~DocPanel() {
 void DocPanel::syncDPISettingsUI() {
   bool convert_result;
   qreal dpi_value = main_window_->canvas()->document().settings().dpi; // Get dpi settings from document var
+  int best_idx = 0;
+  qreal best_diff = std::numeric_limits<qreal>::max();
   for (auto idx = 0; idx < ui->dpiComboBox->count(); idx++) {
     qreal combo_box_item_value = ui->dpiComboBox->itemData(idx).toReal(&convert_result);
     Q_ASSERT_X(convert_result, "doc-panel", "itemData of DPI combobox must be a real number.");
-    if (dpi_value <= combo_box_item_value) {
-      ui->dpiComboBox->setCurrentIndex(idx);
-      break;
-    }
-    if (idx == (ui->dpiComboBox->count() - 1)) {
-      ui->dpiComboBox->setCurrentIndex(0); // no match -> set to default index 0
+    const qreal diff = qAbs(dpi_value - combo_box_item_value);
+    if (diff < best_diff) {
+      best_diff = diff;
+      best_idx = idx;
     }
   }
+  ui->dpiComboBox->setCurrentIndex(best_idx);
 }
 
 /**

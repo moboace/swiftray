@@ -200,7 +200,24 @@ void ToolpathExporter::parseParam(QJsonObject param) {
 }
 
 void ToolpathExporter::setDpmm(qreal dpmm) {
-  if (dpmm == dpmm_ || dpmm <= 0) return;
+  if (dpmm <= 0) return;
+  if (is_high_speed_ && !is_promark_) {
+    // Lazervida high-speed raster (D0R L/M/H/U) only supports exact pitches
+    // of 0.20 / 0.10 / 0.05 / 0.025 mm/dot (5 / 10 / 20 / 40 dpmm). Snap
+    // dpmm to the nearest supported tier so the rasterized bitmap, G1 scan
+    // travel distances, and firmware D0R pitch always match exactly (e.g.
+    // 254 DPI -> 10.16 dpmm snaps to 10 dpmm / D0RM instead of D0RH).
+    if (dpmm < 7.5) {
+      dpmm = 5.0;
+    } else if (dpmm < 15.0) {
+      dpmm = 10.0;
+    } else if (dpmm < 30.0) {
+      dpmm = 20.0;
+    } else {
+      dpmm = 40.0;
+    }
+  }
+  if (dpmm == dpmm_) return;
   bool need_bigger_canvas = dpmm > dpmm_;
   dpmm_ = dpmm;
   setLoopCompensation(compensation_mm_);
@@ -2183,9 +2200,9 @@ bool ToolpathExporter::rasterBitmapHighSpeed(const QImage &layer_image,
   // 1. Enter fast raster mode
   qreal pixel_size = 1/dpmm_;
   gen_->appendCustomCmd(std::string("D0R") +
-        std::string(pixel_size >= 0.2 ? "L" :
-                    pixel_size >= 0.1 ? "M" :
-                    pixel_size >= 0.05 ? "H" : "U") +
+        std::string(pixel_size >= 0.15 ? "L" :
+                    pixel_size >= 0.075 ? "M" :
+                    pixel_size >= 0.0375 ? "H" : "U") +
        std::string("\n")
    );
   gen_->addComment(QString("PIXEL SIZE %1").arg(pixel_size));
