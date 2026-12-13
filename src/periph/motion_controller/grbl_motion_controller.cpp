@@ -2,12 +2,42 @@
 #include <executor/executor.h>
 #include <string>
 #include <memory>
+#include <numeric>
 #include <QDebug>
+#include <QMetaObject>
+#include <QPointer>
+#include <QThread>
 
 GrblMotionController::GrblMotionController(QObject *parent)
   : MotionController{parent}
 {
 
+}
+
+bool GrblMotionController::writeToPort(const QByteArray &data) {
+  QSerialPort *port = port_;
+  if (!port || !port->isOpen()) {
+    return false;
+  }
+  if (QThread::currentThread() == port->thread()) {
+    if (port->write(data) < 0) {
+      qWarning() << "QSerialPort::write failed:" << port->error() << port->errorString();
+      return false;
+    }
+    return true;
+  }
+  QPointer<QSerialPort> safe_port(port);
+  QMetaObject::invokeMethod(
+      port,
+      [safe_port, data]() {
+        if (safe_port && safe_port->isOpen()) {
+          if (safe_port->write(data) < 0) {
+            qWarning() << "QSerialPort::write failed:" << safe_port->error() << safe_port->errorString();
+          }
+        }
+      },
+      Qt::QueuedConnection);
+  return true;
 }
 
 /**
@@ -31,26 +61,22 @@ MotionController::CmdSendResult GrblMotionController::sendCmdPacket(QPointer<Exe
   //    (cmd_packet.at(0) == '?' || cmd_packet.at(0) == '!' || cmd_packet.at(0) == '~' || cmd_packet.at(0) > 0x7f )) {
     // NOTE: Ctrl cmd is handled immediately so it won't occupy cmd buffer.
     //       Thus, no need to consider cmd_in_buf
-    port_tx_mutex_.lock();
+    std::lock_guard<std::mutex> lk(port_tx_mutex_);
     try {
       #ifdef CUSTOM_SERIAL_PORT_LIB
       int result = port_->write(cmd_packet);
       if (result < 0) {
       #else
-      int result = port_->write(cmd_packet.toStdString().c_str());
-      if (result < 0) {
+      if (!writeToPort(cmd_packet.toUtf8())) {
       #endif
-        port_tx_mutex_.unlock();
         qInfo() << "port_->write failed";
         return CmdSendResult::kFail;
       }
       qInfo() << "SND>" << cmd_packet;
       Q_EMIT MotionController::cmdSent(cmd_packet);
     } catch(...) {
-      port_tx_mutex_.unlock();
       return CmdSendResult::kFail;
     }
-    port_tx_mutex_.unlock();
     return CmdSendResult::kOk;
   }
 
@@ -62,22 +88,36 @@ MotionController::CmdSendResult GrblMotionController::sendCmdPacket(QPointer<Exe
       return CmdSendResult::kBusy;
   }
 
-  if (cbuf_space_ < cbuf_occupied_ + cmd_packet.size()) {
-    return CmdSendResult::kBusy;
+  const QByteArray payload = cmd_packet.toUtf8();
+  {
+    std::lock_guard<std::mutex> qlk(queue_mutex_);
+    if (cbuf_space_ < cbuf_occupied_ + static_cast<size_t>(payload.size())) {
+      return CmdSendResult::kBusy;
+    }
+    if (!port_ || !port_->isOpen()) {
+      return CmdSendResult::kFail;
+    }
+    cbuf_occupied_ += static_cast<size_t>(payload.size());
+    cmd_size_buf_.push_back(static_cast<size_t>(payload.size()));
+    enqueueCmdExecutor(executor);
   }
   #ifdef CUSTOM_SERIAL_PORT_LIB
   int result = port_->write(cmd_packet);
   if (result < 0) {
   #else
-  int result = port_->write(cmd_packet.toStdString().c_str());
-  if (result < 0) {
+  if (!writeToPort(payload)) {
   #endif
+    std::lock_guard<std::mutex> qlk(queue_mutex_);
+    if (!cmd_size_buf_.isEmpty()) {
+      cmd_size_buf_.pop_back();
+    }
+    cbuf_occupied_ = std::accumulate(cmd_size_buf_.begin(), cmd_size_buf_.end(), static_cast<size_t>(0));
+    if (!cmd_executor_queue_.isEmpty()) {
+      cmd_executor_queue_.pop_back();
+    }
     return CmdSendResult::kFail;
   }
   qInfo() << "SND: " << cmd_packet;
-  cbuf_occupied_ += cmd_packet.size();
-  cmd_size_buf_.push_back(cmd_packet.size());
-  enqueueCmdExecutor(executor);
   Q_EMIT MotionController::cmdSent(cmd_packet);
 
   return CmdSendResult::kOk;
@@ -106,17 +146,24 @@ void GrblMotionController::respReceived(QString resp) {
       result_code = 1;// TODO: To be parsed from resp
       //error_count += 1;
     }
-    if (!cmd_size_buf_.isEmpty()){
-      cmd_size_buf_.pop_front(); //  Delete the block character count corresponding to the last 'ok'
-    }
-    cbuf_occupied_ = std::accumulate(cmd_size_buf_.begin(), cmd_size_buf_.end(), 0);
-    if (!cmd_executor_queue_.isEmpty()) {
-      if (!cmd_executor_queue_.at(0).isNull()) {
-        cmd_executor_queue_.at(0)->handleCmdFinish(result_code);
+    QPointer<Executor> finished_executor;
+    size_t occupied = 0;
+    {
+      std::lock_guard<std::mutex> qlk(queue_mutex_);
+      if (!cmd_size_buf_.isEmpty()){
+        cmd_size_buf_.pop_front(); //  Delete the block character count corresponding to the last 'ok'
       }
-      dequeueCmdExecutor();
+      cbuf_occupied_ = std::accumulate(cmd_size_buf_.begin(), cmd_size_buf_.end(), static_cast<size_t>(0));
+      occupied = cbuf_occupied_;
+      if (!cmd_executor_queue_.isEmpty()) {
+        finished_executor = cmd_executor_queue_.at(0);
+        dequeueCmdExecutor();
+      }
     }
-    qInfo() << "cbuf_occupied: " << cbuf_occupied_;
+    if (!finished_executor.isNull()) {
+      finished_executor->handleCmdFinish(result_code);
+    }
+    qInfo() << "cbuf_occupied: " << occupied;
   } else if (resp.startsWith("<")) {
     MotionControllerState old_state = state_;
     QRegularExpressionMatch match = rt_status_expr.match(resp);
@@ -161,9 +208,12 @@ void GrblMotionController::respReceived(QString resp) {
     }
   } else if (resp.startsWith("Grbl")) {
     // A reset occurred
-    cmd_executor_queue_.clear();
-    cmd_size_buf_.clear();
-    cbuf_occupied_ = 0;
+    {
+      std::lock_guard<std::mutex> qlk(queue_mutex_);
+      cmd_executor_queue_.clear();
+      cmd_size_buf_.clear();
+      cbuf_occupied_ = 0;
+    }
     x_pos_ = y_pos_ = z_pos_ = 0;
 
     Q_EMIT MotionController::resetDetected();

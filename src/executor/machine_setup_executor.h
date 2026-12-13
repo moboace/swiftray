@@ -4,6 +4,7 @@
 #include "executor.h"
 #include <QPointer>
 #include <QTimer>
+#include <mutex>
 
 class MachineSetupExecutor : public Executor
 {
@@ -23,6 +24,7 @@ Q_SIGNALS:
   void trigger();  // wake up this executor
 
 private:
+  std::mutex cmd_mutex_;
   bool finished_ = false;
   QTimer *exec_timer_;
   QList<std::shared_ptr<OperationCmd>> pending_cmd_;
