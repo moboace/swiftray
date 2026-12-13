@@ -26,6 +26,7 @@ class MotionController : public QObject
 public:
   enum class CmdSendResult {
     kOk,      // cmd sent (but hasn't been acked)
+    kSkipped, // no-op line (blank/comment), nothing sent and no ack expected
     kBusy,    // ask to try again later
     kInvalid, // rejected, invalid cmd format
     kFail     // Other error
