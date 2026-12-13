@@ -12,6 +12,7 @@ QT += quickcontrols2
 QT += svg
 QT += svg-private
 QT += websockets
+QT += network
 QT += openglwidgets
 QT += core5compat
 QT += serialport
@@ -270,6 +271,7 @@ SOURCES += \
     $$files(src/periph/motion_controller/*.cpp) \
     $$files(src/common/*.cpp) \
     $$files(src/server/*.cpp) \
+    $$files(src/mcp/*.cpp) \
     $$files(src/segment/*.cpp) \
     $$files(src/debug/*.cpp) \
     $$files(third_party/QxPotrace/src/qxpotrace.cpp) \
@@ -326,6 +328,7 @@ HEADERS += \
     $$files(src/widgets/components/*.h) \
     $$files(src/windows/*.h) \
     $$files(src/server/*.h) \
+    $$files(src/mcp/*.h) \
     $$files(src/segment/*.h) \
     $$files(src/debug/*.h) \
     $$files(src/parser/mysvg/*.h) \

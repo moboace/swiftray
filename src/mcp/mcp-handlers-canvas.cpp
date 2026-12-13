@@ -1,3 +1,7 @@
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+
 #include <mcp/mcp-bridge.h>
 #include <mcp/mcp-commands.h>
 
@@ -12,6 +16,8 @@
 #include <QPainterPath>
 #include <QTemporaryDir>
 #include <QxPotrace/include/qxpotrace.h>
+#include <QtMath>
+#include <algorithm>
 #include <cmath>
 #include <config.h>
 #include <constants.h>

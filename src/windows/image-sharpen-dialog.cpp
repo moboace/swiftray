@@ -2,6 +2,7 @@
 #include "ui_image-sharpen-dialog.h"
 #include <QPushButton>
 
+#include <algorithm>
 #include <memory>
 #include <QDebug>
 #include <QGraphicsView>
@@ -215,7 +216,7 @@ QImage ImageSharpenDialog::sharpenGrayscale(const QImage &src, int sharpness, in
   cv::Mat image = QImageToCvMat(argb_img);
   cv::Mat image_blurred_with_radius_kernel;
   cv::Mat dst;
-  int clamped_radius = std::max(0, radius);
+  int clamped_radius = (std::max)(0, radius);
   int ksize = 2 * clamped_radius + 1;
   cv::GaussianBlur(image, image_blurred_with_radius_kernel, cv::Size(ksize, ksize), 0);
   cv::addWeighted(image, 1.0 + sharpness, image_blurred_with_radius_kernel, -sharpness, 0, dst);

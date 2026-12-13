@@ -1,3 +1,7 @@
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+
 #include <mcp/mcp-bridge.h>
 #include <mcp/mcp-commands.h>
 
@@ -6,7 +10,9 @@
 #include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonObject>
+#include <QScopeGuard>
 #include <QTextStream>
+#include <algorithm>
 #include <canvas/canvas.h>
 #include <constants.h>
 #include <document.h>
@@ -600,14 +606,15 @@ QJsonObject McpBridge::handleCamExportGcode(const QJsonObject &params, int *err_
     file.close();
   }
 
-  const int max_preview = std::clamp(params.value("max_preview_lines").toInt(40), 5, 200);
+  const qsizetype line_count = lines.size();
+  const qsizetype max_preview = std::clamp<qsizetype>(params.value("max_preview_lines").toInt(40), 5, 200);
   QStringList head_lines;
   QStringList tail_lines;
-  for (int i = 0; i < std::min<int>(max_preview, lines.size()); ++i) {
+  for (qsizetype i = 0; i < std::min<qsizetype>(max_preview, line_count); ++i) {
     head_lines.append(lines.at(i));
   }
-  const int tail_start = std::max<int>(0, lines.size() - max_preview);
-  for (int i = tail_start; i < lines.size(); ++i) {
+  const qsizetype tail_start = std::max<qsizetype>(0, line_count - max_preview);
+  for (qsizetype i = tail_start; i < line_count; ++i) {
     tail_lines.append(lines.at(i));
   }
 
