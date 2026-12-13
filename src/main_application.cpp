@@ -929,12 +929,44 @@ void MainApplication::handleFraming() {
   outline_generator->setTravelSpeed(mainApp->getTravelSpeed()*60);// mm/s to mm/min
   outline_generator->setLaserPower(mainApp->getFramingPower());
   // Create Framing Job and start
-  if (active_machine.createFramingJob(QString::fromStdString(outline_generator->toString()).split("\n"))) {
-    active_machine.startJob();
+  const QStringList framing_lines =
+      QString::fromStdString(outline_generator->toString()).split("\n", Qt::SkipEmptyParts);
+  if (!active_machine.createFramingJob(framing_lines)) {
+    return;
+  }
+  if (!active_machine.startJob()) {
+    return;
   }
   Q_EMIT jobAttached();
-  Q_EMIT progressChanged(tr("Framing"), tr("Cancel"), 50);
-  connect(this, &MainApplication::abortTaskSignal, &active_machine, &Machine::stopJob);
+  Q_EMIT progressChanged(tr("Framing"), tr("Cancel"), 0);
+
+  auto *framing_guard = new QObject(this);
+  auto done = std::make_shared<bool>(false);
+  auto finish_framing = [this, framing_guard, done]() {
+    if (*done) {
+      return;
+    }
+    *done = true;
+    framing_guard->deleteLater();
+    Q_EMIT progressChanged(tr("Framing"), tr("Close"), 101);
+  };
+  auto job_executor = active_machine.getJobExecutor();
+  connect(job_executor, &JobExecutor::progressChanged, framing_guard, [this, done](float prog) {
+    if (!*done) {
+      Q_EMIT progressChanged(tr("Framing"), tr("Cancel"), qMin(prog, 99.0f));
+    }
+  });
+  connect(job_executor, &Executor::finished, framing_guard, finish_framing);
+  connect(job_executor, &Executor::stateChanged, framing_guard, [finish_framing](Executor::State state) {
+    if (state == Executor::State::kCompleted || state == Executor::State::kStopped) {
+      finish_framing();
+    }
+  });
+  connect(&active_machine, &Machine::disconnected, framing_guard, finish_framing);
+  connect(this, &MainApplication::abortTaskSignal, framing_guard, [this, finish_framing]() {
+    active_machine.stopJob();
+    finish_framing();
+  });
 }
 
 QTransform MainApplication::calcMoveTransform() {
