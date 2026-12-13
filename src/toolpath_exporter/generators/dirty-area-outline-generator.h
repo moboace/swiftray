@@ -5,6 +5,7 @@
 class DirtyAreaOutlineGenerator : public BaseGenerator {
 public:
   DirtyAreaOutlineGenerator(const MachineSettings::MachineParam &machine, bool rotary_mode) : BaseGenerator() {
+    is_bsl_ = (machine.board_type == MachineSettings::MachineParam::BoardType::BSL_2024);
     rotary_mode_ = rotary_mode;
     if(rotary_mode_) {
       switch (machine.origin) {
@@ -115,12 +116,16 @@ public:
       str_stream_ << "$H" << std::endl; // TODO: Ignore homing cmd? (otherwise, it's time consuming)
     }
 
-    str_stream_ << (rotary_mode_ ? "M101" : "M100") << std::endl;
+    if (is_bsl_) {
+      str_stream_ << (rotary_mode_ ? "M101" : "M100") << std::endl;
+    }
     str_stream_ << "G90" << std::endl;
     str_stream_ << "G1F" << std::to_string(travel_speed_) << std::endl;
     str_stream_ << "G1S0" << std::endl;
     str_stream_ << "M3" << std::endl;
-    str_stream_ << "W" << machine_width_ << std::endl;
+    if (is_bsl_) {
+      str_stream_ << "W" << machine_width_ << std::endl;
+    }
     if (x_min_ == x_max_ && x_min_ == -1) {
       str_stream_ << "G1S" << std::to_string(laser_power_ * 10) << std::endl;//from % to 1/1000
       str_stream_ << "G1S0" << std::endl;
@@ -186,6 +191,7 @@ private:
   double travel_speed_ = 6000;
   double laser_power_ = 2;
   bool should_home_ = false;
+  bool is_bsl_ = false;
   bool rotary_mode_;
   double rotary_y_ratio_ = 1;
   double rotary_axis_coord_ = 0;
